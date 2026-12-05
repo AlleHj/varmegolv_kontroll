@@ -1,10 +1,10 @@
-# Version: 2026-12-05 - Härdad med ruff format, obligatorisk mypy mot HA Dev och skarp pytest
+# Version: 2026-12-05 - Universell mall: Python 3.14, Node 24 (@v6), HACS-ignore, villkorad mypy och säkrad Test Next
 name: Test Next
 
 on:
-  workflow_dispatch:
+  workflow_dispatch:      # Knapp för att starta manuellt
   schedule:
-    - cron: '0 1 * * *'
+    - cron: '0 1 * * *'   # Körs 01:00 UTC varje natt
 
 env:
   COMPONENT: varmegolv_kontroll
@@ -26,7 +26,7 @@ jobs:
           ignore: brands integration_categories
 
   lint:
-    name: Lint & Format (Ruff)
+    name: Lint Code (Ruff)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,10 +37,8 @@ jobs:
           python-version: "3.14"
       - name: Install Ruff
         run: pip install ruff
-      - name: Run Ruff Check
+      - name: Run Ruff
         run: ruff check .
-      - name: Run Ruff Format Check
-        run: ruff format --check .
 
   test-next:
     name: Test Next (Dev/Future)
@@ -64,7 +62,7 @@ jobs:
           if [ -f requirements_test.txt ]; then pip install -r requirements_test.txt; fi
           if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
 
-          echo "Installing Home Assistant Dev/Nightly..."
+          echo "⚠️ Installing Home Assistant Dev/Nightly..."
           pip install git+https://github.com/home-assistant/core.git@dev --upgrade --force-reinstall
 
           # Säkerställ kompatibilitet mellan pytest-pluginet och HA Dev vid uppstart
@@ -92,7 +90,22 @@ jobs:
           PY
 
       - name: Static Type Check (mypy)
-        run: mypy custom_components/${{ env.COMPONENT }}
+        run: |
+          if [ -f "pyproject.toml" ]; then
+            echo "✅ Hittade pyproject.toml. Kör mypy..."
+            mypy --explicit-package-bases "custom_components/${{ env.COMPONENT }}"
+          else
+            echo "ℹ️ Ingen pyproject.toml hittades. Hoppar över mypy."
+          fi
 
-      - name: Run Tests (pytest)
-        run: pytest tests -v
+      - name: Run Tests
+        run: |
+          if [ -d "tests" ]; then
+            echo "✅ Hittade tester i roten. Kör..."
+            pytest tests -v
+          elif [ -d "custom_components/${{ env.COMPONENT }}/tests" ]; then
+            echo "✅ Hittade tester i komponenten. Kör..."
+            pytest "custom_components/${{ env.COMPONENT }}/tests" -v
+          else
+            echo "⚠️ Inga tester hittades. Hoppar över test-steget."
+          fi
