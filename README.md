@@ -1,4 +1,4 @@
-![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)
+![Version](https://img.shields.io/badge/version-2.6.1-blue.svg)
 ![Home Assistant](https://img.shields.io/badge/home%20assistant-2026.11.0%2B-orange.svg)
 
 # Golvvärmekontroll (`varmegolv_kontroll`)
