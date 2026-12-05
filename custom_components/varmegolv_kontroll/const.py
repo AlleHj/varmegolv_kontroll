@@ -1,24 +1,19 @@
-"""
-Versionshistorik:
-1.0.0 - 2025-05-23 - Initialversion. Definierar DOMAIN och konfigurationsnycklar.
-1.0.1 - 2025-05-23 - Lade till DEFAULT_HYSTERESIS och STATE_MASTER_ENABLED.
-2.0.0 - 2025-05-23 - Stor omarbetning: Komponenten agerar nu som en egen termostat.
-CONF_THERMOSTAT_ENTITY borttagen.
-Lade till DEFAULT_TARGET_TEMP.
-2.1.0 - 2025-05-23 - Lade till CONF_NAME för unika instansnamn.
-"""
+# Version: 2026-12-05 - Tillagt Final-typning och svensk moduldokumentation
+"""Konstanter för integrationen Golvvärmekontroll (varmegolv_kontroll)."""
 
-DOMAIN = "varmegolv_kontroll"
+from typing import Final
 
-# Konfigurationsnycklar
-CONF_TEMP_SENSOR_ENTITY = "temp_sensor_entity_id"
-CONF_HEATER_SWITCH_ENTITY = "heater_switch_entity_id"
-CONF_HYSTERESIS = "hysteresis"
-CONF_MASTER_ENABLED = "master_enabled"
-CONF_TARGET_TEMP = "target_temp"
-CONF_NAME = "name" # Nyckel för namnet på instansen
+DOMAIN: Final[str] = "varmegolv_kontroll"
 
-# Standardvärden
-DEFAULT_NAME = "Golvvärmekontroll"
-DEFAULT_HYSTERESIS = 0.5
-DEFAULT_TARGET_TEMP = 20.0
+# Konfigurationsnycklar i data och options
+CONF_TEMP_SENSOR_ENTITY: Final[str] = "temp_sensor_entity_id"
+CONF_HEATER_SWITCH_ENTITY: Final[str] = "heater_switch_entity_id"
+CONF_HYSTERESIS: Final[str] = "hysteresis"
+CONF_MASTER_ENABLED: Final[str] = "master_enabled"
+CONF_TARGET_TEMP: Final[str] = "target_temp"
+CONF_NAME: Final[str] = "name"
+
+# Standardvärden vid nykonfiguration och migrering
+DEFAULT_NAME: Final[str] = "Golvvärmekontroll"
+DEFAULT_HYSTERESIS: Final[float] = 0.5
+DEFAULT_TARGET_TEMP: Final[float] = 20.0

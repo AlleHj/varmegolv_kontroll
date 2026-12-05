@@ -1,19 +1,17 @@
-"""
-Golvvärmekontroll Integration
+# Version: 2026-12-05 - Tillagt CONFIG_SCHEMA, typad runtime_data och korrigerad v1->v2-migrering
+"""Initiering och livscykelhantering för integrationen Golvvärmekontroll."""
 
-Versionshistorik:
-(Tidigare versioner...)
-2.1.0 - 2025-05-23 - Tillåter flera instanser med unika namn. Namnfältet är nu obligatoriskt i konfigurationen.
-2.1.2 - 2025-05-23 - Förhindrar onödig global omladdning av config entry när options (t.ex. HVAC-läge) ändras,
-                     då climate-entiteten hanterar detta live. Detta bör minska "ValueError" för lyssnare.
-"""
 import logging
+from dataclasses import dataclass
+from typing import Final
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import (  # Importera för migrering
+from .const import (
     CONF_NAME,
     CONF_TARGET_TEMP,
     DEFAULT_NAME,
@@ -23,46 +21,99 @@ from .const import (  # Importera för migrering
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["climate"]
+PLATFORMS: Final[list[Platform]] = [Platform.CLIMATE]
+
+# Integrationen konfigureras uteslutande via ConfigEntry i användargränssnittet
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+
+@dataclass(slots=True)
+class VarmegolvRuntimeData:
+    """Typad körtidsdata för en konfigurationspost i Golvvärmekontroll."""
+
+    entry_id: str
+
+
+type VarmegolvConfigEntry = ConfigEntry[VarmegolvRuntimeData]
+
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    hass.data.setdefault(DOMAIN, {})
-    _LOGGER.info(f"Golvvarmekontroll-komponenten (domän: {DOMAIN}) registreras.")
+    """Registrerar integrationens domän vid uppstart av Home Assistant."""
+    _LOGGER.info("Golvvärmekontroll-komponenten (domän: %s) registreras.", DOMAIN)
     return True
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    _LOGGER.info(f"Sätter upp Golvvarmekontroll-post '{entry.title}' (v{entry.version}, ID: {entry.entry_id})")
+
+async def async_setup_entry(hass: HomeAssistant, entry: VarmegolvConfigEntry) -> bool:
+    """Sätter upp en konfigurationspost och vidarebefordrar dess plattformar."""
+    _LOGGER.info(
+        "Sätter upp Golvvärmekontroll-post '%s' (v%s, ID: %s)",
+        entry.title,
+        entry.version,
+        entry.entry_id,
+    )
+    entry.runtime_data = VarmegolvRuntimeData(entry_id=entry.entry_id)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_options_update_listener))
-    _LOGGER.info(f"Golvvarmekontroll-post '{entry.title}' har satts upp framgångsrikt.")
+    _LOGGER.info(
+        "Golvvärmekontroll-post '%s' har satts upp framgångsrikt.", entry.title
+    )
     return True
 
-async def _options_update_listener(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    _LOGGER.info(f"Global lyssnare: Alternativ uppdaterade för '{entry.title}'.")
-    _LOGGER.debug(f"Global lyssnare för '{entry.title}': Ingen omladdning utförs, förlitar sig på live-hantering i entiteten.")
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    _LOGGER.info(f"Laddar ur Golvvarmekontroll-post '{entry.title}' (ID: {entry.entry_id})")
+async def _options_update_listener(
+    hass: HomeAssistant, entry: VarmegolvConfigEntry
+) -> None:
+    """Loggar alternativuppdateringar som hanteras live av klimatentiteten."""
+    _LOGGER.debug(
+        "Global lyssnare för '%s': alternativ uppdaterade, hanteras live av entiteten.",
+        entry.title,
+    )
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: VarmegolvConfigEntry) -> bool:
+    """Laddar ur plattformar och städar resurser för en konfigurationspost."""
+    _LOGGER.info(
+        "Laddar ur Golvvärmekontroll-post '%s' (ID: %s)",
+        entry.title,
+        entry.entry_id,
+    )
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        _LOGGER.info(f"Golvvarmekontroll-post '{entry.title}' har laddats ur framgångsrikt.")
+        _LOGGER.info(
+            "Golvvärmekontroll-post '%s' har laddats ur framgångsrikt.", entry.title
+        )
     else:
-        _LOGGER.error(f"Misslyckades med att ladda ur plattformar för Golvvarmekontroll-post '{entry.title}'.")
+        _LOGGER.error(
+            "Misslyckades med att ladda ur plattformar för Golvvärmekontroll-post '%s'.",
+            entry.title,
+        )
     return unload_ok
 
+
 async def async_migrate_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
-    _LOGGER.debug(f"Kontrollerar migrering för '{config_entry.title}' från v{config_entry.version}")
+    """Migrerar äldre konfigurationsposter från version 1 till version 2."""
+    _LOGGER.debug(
+        "Kontrollerar migrering för '%s' från v%s",
+        config_entry.title,
+        config_entry.version,
+    )
     if config_entry.version == 1:
-        _LOGGER.info(f"Migrerar config entry '{config_entry.title}' från v1 till v2-databasen.")
+        _LOGGER.info("Migrerar config entry '%s' från v1 till v2.", config_entry.title)
         new_data = {**config_entry.data}
         new_options = {**config_entry.options}
+        # Rensa bort äldre fält som inte längre används i v2
         new_data.pop("thermostat_entity_id", None)
         new_options.pop("thermostat_entity_id", None)
         if CONF_NAME not in new_data:
             new_data[CONF_NAME] = config_entry.title or DEFAULT_NAME
         if CONF_TARGET_TEMP not in new_data:
             new_data[CONF_TARGET_TEMP] = DEFAULT_TARGET_TEMP
-        config_entry.version = 2 
-        hass.config_entries.async_update_entry(config_entry, data=new_data, options=new_options)
-        _LOGGER.info(f"Migrering av '{config_entry.title}' till v2-databasen slutförd.")
+        # Uppdatera både data, options och version via async_update_entry (direkt tilldelning är förbjuden i HA 2026+)
+        hass.config_entries.async_update_entry(
+            config_entry,
+            data=new_data,
+            options=new_options,
+            version=2,
+        )
+        _LOGGER.info("Migrering av '%s' till v2 slutförd.", config_entry.title)
     return True
