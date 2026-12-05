@@ -1,70 +1,85 @@
 ![Version](https://img.shields.io/badge/version-2.6.0-blue.svg)
-![Home Assistant](https://img.shields.io/badge/home%20assistant-component-orange.svg)
+![Home Assistant](https://img.shields.io/badge/home%20assistant-2026.11.0%2B-orange.svg)
 
+# Golvvärmekontroll (`varmegolv_kontroll`)
 
-# Golvvärmekontroll
+**Golvvärmekontroll** är en anpassad integration (Custom Component) för Home Assistant (`2026.11.0+`) som skapar en händelsestyrd virtuell termostat (`climate`) för elektrisk eller vattenburen golvvärme.
 
-**Golvvärmekontroll** är en anpassad integration (Custom Component) för Home Assistant som låter dig styra elektrisk golvvärme eller andra värmekällor som en virtuell termostat.
-
-Integrationen skapar en `climate`-entitet som reglerar en switch (relä) baserat på värdet från en temperatursensor. Den har inbyggd hysteres för att undvika att reläet slår av/på för ofta.
+Integrationen läser av en valfri temperatursensor (`sensor` eller `input_number`) och styr en reläbrytare (`switch`) med konfigurerbar hysteres så att täta till- och frånslag undviks.
 
 ## Funktioner
 
-*   **Virtuell Termostat:** Fungerar som en fullvärdig termostat i Home Assistant.
-*   **Hysteres:** Konfigurerbar hysteres (diff) för stabilare reglering.
-*   **Återställning:** Kommer ihåg inställd temperatur och läge (Värme/Av) efter omstart av Home Assistant.
-*   **Multipla Instanser:** Skapa flera oberoende termostater för olika rum.
-*   **Enkel Konfiguration:** All inställning sker via Home Assistants grafiska gränssnitt (UI).
+* **Virtuell termostat (`ClimateEntity`):** Stödjer lägena **Värme** (`heat`) och **Av** (`off`), måltemperatur samt driftstatus (`heating`, `idle`, `off`).
+* **Händelsestyrd reglering med hysteres:** Reagerar direkt på tillståndsändringar från sensor och switch utan onödig pollning (`local_push`).
+* **Tillståndsåterställning (`RestoreEntity`):** Återställer senast inställda måltemperatur (`temperature`) och driftläge efter omstart av Home Assistant.
+* **Flera oberoende instanser:** Skapa separata termostater för varje rum (t.ex. Badrum, Hall, Kök) med egen enhet i enhetsregistret.
+* **Live-konfiguration i UI:** Ändra temperatursensor, värmeswitch, hysteres eller huvudläge direkt via **Konfigurera** utan manuell YAML.
+
+## Krav
+
+* **Home Assistant Core:** `2026.11.0` eller senare.
+* En befintlig temperatursensor (`sensor.*` eller `input_number.*`) och en styrbar brytare (`switch.*`).
 
 ## Installation
 
 ### Alternativ 1: HACS (Rekommenderat)
-1. Lägg till denna repository som en anpassad repository i HACS.
-2. Sök efter "Golvvärmekontroll" och installera.
+1. Öppna **HACS** i Home Assistant och lägg till detta arkiv som ett anpassat arkiv (*Custom repository*) av typen **Integration**.
+2. Sök efter **Golvvärmekontroll** och klicka på **Ladda ner**.
 3. Starta om Home Assistant.
 
-### Alternativ 2: Manuell Installation
-1. Ladda ner källkoden.
-2. Kopiera mappen `custom_components/varmegolv_kontroll` till din Home Assistant `config/custom_components/`-mapp.
-3. Starta om Home Assistant.
+### Alternativ 2: Manuell installation
+1. Kopiera mappen `custom_components/varmegolv_kontroll` till din Home Assistant-konfigurationskatalog under `config/custom_components/varmegolv_kontroll`.
+2. Starta om Home Assistant.
 
 ## Konfiguration
 
-1. Gå till **Inställningar** -> **Enheter & Tjänster**.
-2. Klicka på **Lägg till integration** nere till höger.
-3. Sök efter **Golvvärmekontroll**.
-4. Fyll i inställningarna i dialogen:
+1. Gå till **Inställningar** -> **Enheter & tjänster**.
+2. Klicka på **Lägg till integration** och sök efter **Golvvärmekontroll**.
+3. Fyll i fälten i dialogrutan:
 
 | Inställning | Beskrivning |
 | :--- | :--- |
-| **Namn** | Namnet på denna termostat (t.ex. "Badrum", "Hall"). Används för att skapa unikt ID. |
-| **Temperatursensor** | Välj entiteten för sensorn som mäter rumstemperaturen (t.ex. `sensor.badrum_temp`). |
-| **Värme Switch** | Välj entiteten för switchen/reläet som styr värmen (t.ex. `switch.golvvarme_aktor`). |
-| **Måltemperatur** | Standardtemperatur som termostaten startar med vid nyinstallation (t.ex. 22.0). |
-| **Hysteres** | Temperaturdiff i grader för att slå av/på. Om satt till 0.5 och måltemp är 22°C:<br>• Värme **PÅ** under 21.5°C (Mål - Hysteres)<br>• Värme **AV** över 22.5°C (Mål + Hysteres) |
+| **Termostatens namn** | Unikt namn för rummet/zonen (t.ex. `Badrum`). Skapar enhet och unikt ID. |
+| **Temperatursensor** | Entitet som mäter aktuell temperatur (`sensor` eller `input_number`). |
+| **Värmare På/Av** | Brytarentitet (`switch`) som slår till/från golvvärmen. |
+| **Hysteres (grader)** | Totalt dödband kring måltemperaturen (standard `0.5`). Vid måltemperatur `22.0 °C` och hysteres `0.5 °C` slås värmen **PÅ** vid `<= 21.75 °C` (`mål - hysteres/2`) och **AV** vid `>= 22.25 °C` (`mål + hysteres/2`). |
+| **Initial måltemperatur** | Startvärde för måltemperatur vid nyinstallation (standard `20.0`). |
+| **Aktivera termostaten initialt** | Om markerad startar termostaten i läge `heat`, annars `off`. |
 
-## Användning
+## Entiteter och attribut
 
-Efter installation skapas en ny klimatenhet (`climate.golvvarmekontroll_ditt_namn`).
+Varje konfigurationspost skapar en enhet i Device Registry och en `climate`-entitet (t.ex. `climate.badrum`) med bland annat följande attribut:
+* `current_temperature`: Aktuell uppmätt temperatur (eller `null` om sensorn är `unavailable`/`unknown`).
+* `temperature`: Inställd måltemperatur.
+* `hvac_action`: `heating` när reläet är på i värmeläge, `idle` inom/över dödband och `off` när termostaten är avstängd.
 
-*   **Lägen:**
-    *   **Värme (Heat):** Termostaten reglerar värmen automatiskt mot inställd temperatur.
-    *   **Av (Off):** Värmen är avstängd helt.
-*   **Ändra Inställningar:** Du kan när som helst ändra vilka sensorer som används eller justera hysteresen genom att klicka på **Konfigurera** på integrationens kort under Enheter & Tjänster.
+## Exempel: Dashboard och Automation
 
-## Exempel på Dashboard-kort
-
-Du kan använda standardkortet "Thermostat" i Lovelace:
-
+### Termostatkort i Dashboard
 ```yaml
 type: thermostat
-entity: climate.golvvarmekontroll_badrum
-name: Badrumsgolv
+entity: climate.badrum
+name: Golvvärme Badrum
+```
+
+### Automation för nattsänkning
+```yaml
+automation:
+  - alias: "Nattsänkning badrumsgolv"
+    triggers:
+      - trigger: time
+        at: "23:00:00"
+    actions:
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.badrum
+        data:
+          temperature: 19.5
 ```
 
 ## Felsökning
 
-Om du upplever problem kan du aktivera mer detaljerad loggning i `configuration.yaml`:
+Aktivera felsökningsloggar i `configuration.yaml` vid behov:
 
 ```yaml
 logger:
